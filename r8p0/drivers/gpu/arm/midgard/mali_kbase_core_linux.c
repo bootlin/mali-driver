@@ -1078,6 +1078,10 @@ static int kbase_open(struct inode *inode, struct file *filp)
 
 	init_waitqueue_head(&kctx->event_queue);
 	filp->private_data = kctx;
+#if LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
+	/* The mmap offsets are GPU addresses or cookies, beyond 4 GiB on 32-bit */
+	filp->f_mode |= FMODE_UNSIGNED_OFFSET;
+#endif
 	kctx->filp = filp;
 
 	if (kbdev->infinite_cache_active_default)
@@ -2162,6 +2166,9 @@ static const struct file_operations kbase_fops = {
 	.mmap = kbase_mmap,
 	.check_flags = kbase_check_flags,
 	.get_unmapped_area = kbase_get_unmapped_area,
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 12, 0)
+	.fop_flags = FOP_UNSIGNED_OFFSET,
+#endif
 };
 
 #ifndef CONFIG_MALI_NO_MALI
