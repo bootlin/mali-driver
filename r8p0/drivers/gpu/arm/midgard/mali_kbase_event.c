@@ -220,7 +220,8 @@ int kbase_event_init(struct kbase_context *kctx)
 	atomic_set(&kctx->event_count, 0);
 	kctx->event_coalesce_count = 0;
 	atomic_set(&kctx->event_closed, false);
-	kctx->event_workq = alloc_workqueue("kbase_event", WQ_MEM_RECLAIM, 1);
+	kctx->event_workq = alloc_workqueue("kbase_event",
+			WQ_MEM_RECLAIM | WQ_PERCPU, 1);
 
 	if (NULL == kctx->event_workq)
 		return -EINVAL;

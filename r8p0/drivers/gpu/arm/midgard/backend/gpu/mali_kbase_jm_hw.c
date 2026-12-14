@@ -875,7 +875,7 @@ int kbase_job_slot_init(struct kbase_device *kbdev)
 {
 #if KBASE_GPU_RESET_EN
 	kbdev->hwaccess.backend.reset_workq = alloc_workqueue(
-						"Mali reset workqueue", 0, 1);
+						"Mali reset workqueue", WQ_PERCPU, 1);
 	if (NULL == kbdev->hwaccess.backend.reset_workq)
 		return -EINVAL;
 

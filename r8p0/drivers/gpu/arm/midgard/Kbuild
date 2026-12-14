@@ -74,6 +74,11 @@ endif
 
 DEFINES += -I$(srctree)/drivers/staging/android -I$(srctree)/drivers/dma-buf/
 
+# WQ_PERCPU is an enum value, so it cannot be tested by the preprocessor
+ifneq ($(shell grep -s WQ_PERCPU $(srctree)/include/linux/workqueue.h),)
+DEFINES += -DKBASE_HAVE_WQ_PERCPU
+endif
+
 # Use our defines when compiling
 ccflags-y += $(DEFINES) -I$(KBASE_PATH)   -I$(KBASE_PLATFORM_PATH) -I$(UMP_PATH) -I$(srctree)/include/linux
 subdir-ccflags-y += $(DEFINES) -I$(KBASE_PATH)   -I$(KBASE_PLATFORM_PATH) -I$(OSK_PATH) -I$(UMP_PATH) -I$(srctree)/include/linux

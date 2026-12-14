@@ -44,6 +44,15 @@
 #include <linux/wait.h>
 #include <linux/workqueue.h>
 
+/*
+ * Since Linux 7.2 a workqueue must be either WQ_PERCPU or WQ_UNBOUND.
+ * WQ_PERCPU, added in Linux 6.17 and in some stable kernels, is what the
+ * other kernels do by default.
+ */
+#ifndef KBASE_HAVE_WQ_PERCPU
+#define WQ_PERCPU 0
+#endif
+
 #include "mali_base_kernel.h"
 #include <mali_kbase_uku.h>
 #include <mali_kbase_linux.h>
