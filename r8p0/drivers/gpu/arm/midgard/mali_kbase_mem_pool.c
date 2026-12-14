@@ -318,7 +318,11 @@ static unsigned long kbase_mem_pool_reclaim_count_objects(struct shrinker *s,
 {
 	struct kbase_mem_pool *pool;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
+	pool = s->private_data;
+#else
 	pool = container_of(s, struct kbase_mem_pool, reclaim);
+#endif
 	pool_dbg(pool, "reclaim count: %zu\n", kbase_mem_pool_size(pool));
 	return kbase_mem_pool_size(pool);
 }
@@ -329,7 +333,11 @@ static unsigned long kbase_mem_pool_reclaim_scan_objects(struct shrinker *s,
 	struct kbase_mem_pool *pool;
 	unsigned long freed;
 
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
+	pool = s->private_data;
+#else
 	pool = container_of(s, struct kbase_mem_pool, reclaim);
+#endif
 
 	pool_dbg(pool, "reclaim scan %ld:\n", sc->nr_to_scan);
 
@@ -367,6 +375,18 @@ int kbase_mem_pool_init(struct kbase_mem_pool *pool,
 	INIT_LIST_HEAD(&pool->page_list);
 
 	/* Register shrinker */
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
+	pool->reclaim = shrinker_alloc(0, "mali-mem-pool");
+	if (!pool->reclaim)
+		return -ENOMEM;
+
+	pool->reclaim->count_objects = kbase_mem_pool_reclaim_count_objects;
+	pool->reclaim->scan_objects = kbase_mem_pool_reclaim_scan_objects;
+	pool->reclaim->seeks = DEFAULT_SEEKS;
+	pool->reclaim->batch = 0;
+	pool->reclaim->private_data = pool;
+	shrinker_register(pool->reclaim);
+#else
 #if LINUX_VERSION_CODE < KERNEL_VERSION(3, 12, 0)
 	pool->reclaim.shrink = kbase_mem_pool_reclaim_shrink;
 #else
@@ -379,12 +399,11 @@ int kbase_mem_pool_init(struct kbase_mem_pool *pool,
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(3, 1, 0)
 	pool->reclaim.batch = 0;
 #endif
-#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
-	shrinker_register(&pool->reclaim);
-#elif LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0)
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 0, 0)
 	register_shrinker(&pool->reclaim, "mali");
 #else
 	register_shrinker(&pool->reclaim);
+#endif
 #endif
 
 	pool_dbg(pool, "initialized\n");
@@ -403,7 +422,7 @@ void kbase_mem_pool_term(struct kbase_mem_pool *pool)
 	pool_dbg(pool, "terminate()\n");
 
 #if LINUX_VERSION_CODE >= KERNEL_VERSION(6, 7, 0)
-	shrinker_free(&pool->reclaim);
+	shrinker_free(pool->reclaim);
 #else
 	unregister_shrinker(&pool->reclaim);
 #endif
