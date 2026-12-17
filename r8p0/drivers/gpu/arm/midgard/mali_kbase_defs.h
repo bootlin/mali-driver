@@ -1137,7 +1137,7 @@ struct kbase_device {
 	u64 current_core_mask;
 	struct kbase_devfreq_opp *opp_table;
 	int num_opps;
-#ifdef CONFIG_DEVFREQ_THERMAL
+#ifdef KBASE_DEVFREQ_THERMAL
 #if LINUX_VERSION_CODE < KERNEL_VERSION(4, 4, 0)
 	struct devfreq_cooling_device *devfreq_cooling;
 #else
@@ -1151,7 +1151,7 @@ struct kbase_device {
 		struct kbase_ipa_model *configured_model;
 		struct kbase_ipa_model *fallback_model;
 	} ipa;
-#endif /* CONFIG_DEVFREQ_THERMAL */
+#endif /* KBASE_DEVFREQ_THERMAL */
 #endif /* CONFIG_MALI_DEVFREQ */
 
 

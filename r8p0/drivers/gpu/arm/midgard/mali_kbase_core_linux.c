@@ -24,9 +24,9 @@
 #ifdef CONFIG_MALI_DEVFREQ
 #include <linux/devfreq.h>
 #include <backend/gpu/mali_kbase_devfreq.h>
-#ifdef CONFIG_DEVFREQ_THERMAL
+#ifdef KBASE_DEVFREQ_THERMAL
 #include <ipa/mali_kbase_ipa_debugfs.h>
-#endif /* CONFIG_DEVFREQ_THERMAL */
+#endif /* KBASE_DEVFREQ_THERMAL */
 #endif /* CONFIG_MALI_DEVFREQ */
 #ifdef CONFIG_MALI_NO_MALI
 #include "mali_kbase_model_linux.h"
@@ -4174,10 +4174,10 @@ static int kbase_device_debugfs_init(struct kbase_device *kbdev)
 #endif /* CONFIG_MALI_TRACE_TIMELINE */
 
 #ifdef CONFIG_MALI_DEVFREQ
-#ifdef CONFIG_DEVFREQ_THERMAL
+#ifdef KBASE_DEVFREQ_THERMAL
 	if (kbdev->inited_subsys & inited_devfreq)
 		kbase_ipa_debugfs_init(kbdev);
-#endif /* CONFIG_DEVFREQ_THERMAL */
+#endif /* KBASE_DEVFREQ_THERMAL */
 #endif /* CONFIG_MALI_DEVFREQ */
 
 #ifdef CONFIG_DEBUG_FS

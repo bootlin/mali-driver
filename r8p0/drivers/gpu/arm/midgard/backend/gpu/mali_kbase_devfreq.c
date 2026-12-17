@@ -19,11 +19,12 @@
 #include <mali_kbase_tlstream.h>
 #include <mali_kbase_config_defaults.h>
 #include <backend/gpu/mali_kbase_pm_internal.h>
+#include <backend/gpu/mali_kbase_devfreq.h>
 
 #include <linux/of.h>
 #include <linux/clk.h>
 #include <linux/devfreq.h>
-#ifdef CONFIG_DEVFREQ_THERMAL
+#ifdef KBASE_DEVFREQ_THERMAL
 #include <linux/devfreq_cooling.h>
 #endif
 
@@ -42,6 +43,14 @@
 #define dev_pm_opp_find_freq_ceil opp_find_freq_ceil
 #define dev_pm_opp_find_freq_floor opp_find_freq_floor
 #endif /* Linux >= 3.13 */
+
+/* Since Linux 4.11, the OPPs returned by the OPP core are reference counted */
+static inline void kbase_devfreq_opp_put(struct dev_pm_opp *opp)
+{
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)
+	dev_pm_opp_put(opp);
+#endif
+}
 
 /**
  * opp_translate - Translate nominal OPP frequency from devicetree into real
@@ -89,12 +98,14 @@ kbase_devfreq_target(struct device *dev, unsigned long *target_freq, u32 flags)
 
 	rcu_read_lock();
 	opp = devfreq_recommended_opp(dev, &freq, flags);
-	voltage = dev_pm_opp_get_voltage(opp);
-	rcu_read_unlock();
 	if (IS_ERR_OR_NULL(opp)) {
+		rcu_read_unlock();
 		dev_err(dev, "Failed to get opp (%ld)\n", PTR_ERR(opp));
 		return PTR_ERR(opp);
 	}
+	voltage = dev_pm_opp_get_voltage(opp);
+	kbase_devfreq_opp_put(opp);
+	rcu_read_unlock();
 
 	nominal_freq = freq;
 
@@ -204,6 +215,7 @@ static int kbase_devfreq_init_freq_table(struct kbase_device *kbdev,
 		opp = dev_pm_opp_find_freq_floor(kbdev->dev, &freq);
 		if (IS_ERR(opp))
 			break;
+		kbase_devfreq_opp_put(opp);
 
 		dp->freq_table[i] = freq;
 	}
@@ -353,7 +365,7 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 		goto opp_notifier_failed;
 	}
 
-#ifdef CONFIG_DEVFREQ_THERMAL
+#ifdef KBASE_DEVFREQ_THERMAL
 	err = kbase_ipa_init(kbdev);
 	if (err) {
 		dev_err(kbdev->dev, "IPA initialization failed\n");
@@ -375,10 +387,10 @@ int kbase_devfreq_init(struct kbase_device *kbdev)
 
 	return 0;
 
-#ifdef CONFIG_DEVFREQ_THERMAL
+#ifdef KBASE_DEVFREQ_THERMAL
 cooling_failed:
 	devfreq_unregister_opp_notifier(kbdev->dev, kbdev->devfreq);
-#endif /* CONFIG_DEVFREQ_THERMAL */
+#endif /* KBASE_DEVFREQ_THERMAL */
 opp_notifier_failed:
 	if (devfreq_remove_device(kbdev->devfreq))
 		dev_err(kbdev->dev, "Failed to terminate devfreq (%d)\n", err);
@@ -394,7 +406,7 @@ void kbase_devfreq_term(struct kbase_device *kbdev)
 
 	dev_dbg(kbdev->dev, "Term Mali devfreq\n");
 
-#ifdef CONFIG_DEVFREQ_THERMAL
+#ifdef KBASE_DEVFREQ_THERMAL
 	if (kbdev->devfreq_cooling)
 		devfreq_cooling_unregister(kbdev->devfreq_cooling);
 

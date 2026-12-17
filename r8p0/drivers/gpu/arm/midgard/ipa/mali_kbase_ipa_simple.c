@@ -16,7 +16,7 @@
 
 
 #include <linux/thermal.h>
-#ifdef CONFIG_DEVFREQ_THERMAL
+#ifdef KBASE_DEVFREQ_THERMAL
 #include <linux/devfreq_cooling.h>
 #endif
 #include <linux/of.h>

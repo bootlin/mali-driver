@@ -17,6 +17,11 @@ CONFIG_MALI_MIDGARD=m
 CONFIG_MALI_DMA_FENCE=m
 # CONFIG_SYNC is not set
 
+# Scale the GPU clock and voltage with devfreq when the kernel supports it
+ifeq ($(CONFIG_PM_DEVFREQ)$(CONFIG_PM_OPP),yy)
+CONFIG_MALI_DEVFREQ=y
+endif
+
 # Driver version string which is returned to userspace via an ioctl
 MALI_RELEASE_NAME ?= "r8p0-01rel0"
 
@@ -63,6 +68,10 @@ DEFINES = \
 	-DMALI_GCC_WORKAROUND_MIDCOM_4598=$(MALI_GCC_WORKAROUND_MIDCOM_4598) \
 	-DCONFIG_MALI_MIDGARD=$(CONFIG_MALI_MIDGARD) \
 	-DCONFIG_MALI_DMA_FENCE=$(CONFIG_MALI_DMA_FENCE)
+
+ifeq ($(CONFIG_MALI_DEVFREQ),y)
+DEFINES += -DCONFIG_MALI_DEVFREQ
+endif
 
 ifeq ($(KBUILD_EXTMOD),)
 # in-tree
@@ -151,8 +160,11 @@ MALI_PLATFORM_DIR := platform/$(platform_name)
 ccflags-y += -I$(src)/$(MALI_PLATFORM_DIR)
 include $(src)/$(MALI_PLATFORM_DIR)/Kbuild
 
+# The IPA power models use a devfreq cooling API that recent kernels no
+# longer have, so they are only built with KBASE_DEVFREQ_THERMAL, which
+# is never set.
 ifeq ($(CONFIG_MALI_DEVFREQ),y)
-  ifeq ($(CONFIG_DEVFREQ_THERMAL),y)
+  ifeq ($(KBASE_DEVFREQ_THERMAL),y)
     include $(src)/ipa/Kbuild
   endif
 endif
