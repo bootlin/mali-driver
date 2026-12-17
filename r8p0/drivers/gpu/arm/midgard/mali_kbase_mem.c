@@ -542,6 +542,17 @@ void kbase_region_tracker_term(struct kbase_context *kctx)
 	kbase_region_tracker_erase_rbtree(&kctx->reg_rbtree_custom);
 }
 
+/*
+ * With 52-bit VA arm64 kernels, user space mappings stay below VA_BITS_MIN
+ * (48) bits unless a higher hint is passed to mmap(), and the GPU MMU has
+ * 48 VA bits: using VA_BITS would make the context creation fail.
+ */
+#if defined(CONFIG_ARM64) && defined(VA_BITS_MIN)
+#define KBASE_ARM64_SAME_VA_BITS VA_BITS_MIN
+#elif defined(CONFIG_ARM64)
+#define KBASE_ARM64_SAME_VA_BITS VA_BITS
+#endif
+
 /**
  * Initialize the region tracker data structure.
  */
@@ -560,7 +571,7 @@ int kbase_region_tracker_init(struct kbase_context *kctx)
 	kbase_gpu_vm_lock(kctx);
 
 #if defined(CONFIG_ARM64)
-	same_va_bits = VA_BITS;
+	same_va_bits = KBASE_ARM64_SAME_VA_BITS;
 #elif defined(CONFIG_X86_64)
 	same_va_bits = 47;
 #elif defined(CONFIG_64BIT)
@@ -660,7 +671,7 @@ int kbase_region_tracker_init_jit(struct kbase_context *kctx, u64 jit_va_pages)
 		return 0;
 
 #if defined(CONFIG_ARM64)
-	same_va_bits = VA_BITS;
+	same_va_bits = KBASE_ARM64_SAME_VA_BITS;
 #elif defined(CONFIG_X86_64)
 	same_va_bits = 47;
 #elif defined(CONFIG_64BIT)
