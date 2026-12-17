@@ -18,7 +18,66 @@
 #include <mali_kbase.h>
 #include <mali_kbase_defs.h>
 #include <linux/pm_runtime.h>
+#include <linux/clk.h>
+#include <linux/version.h>
+#ifdef CONFIG_MALI_DEVFREQ
+#include <linux/pm_opp.h>
+#endif
 #include "mali_kbase_config_platform.h"
+
+#ifdef CONFIG_MALI_DEVFREQ
+/*
+ * The power domain of the GPU is switched on and off with the GPU clock at
+ * the rate it had when the GPU went idle. Rockchip SoCs, at least, can fail
+ * to power the domain up when that is the highest operating point, which
+ * happens when devfreq keeps the clock there (userspace or performance
+ * governor), so put the clock at the lowest operating point around the
+ * power domain transitions.
+ */
+static void kbase_gpu_clk_set_power_down_rate(struct kbase_device *kbdev)
+{
+	unsigned long freq = 0;
+	struct dev_pm_opp *opp;
+
+	if (!kbdev->clock)
+		return;
+
+#if LINUX_VERSION_CODE >= KERNEL_VERSION(4, 11, 0)
+	opp = dev_pm_opp_find_freq_ceil(kbdev->dev, &freq);
+	if (IS_ERR(opp))
+		return;
+	dev_pm_opp_put(opp);
+#else
+	rcu_read_lock();
+	opp = dev_pm_opp_find_freq_ceil(kbdev->dev, &freq);
+	rcu_read_unlock();
+	if (IS_ERR(opp))
+		return;
+#endif
+
+	if (clk_get_rate(kbdev->clock) > freq &&
+	    clk_set_rate(kbdev->clock, freq))
+		dev_err(kbdev->dev, "Failed to set the power down clock rate\n");
+}
+
+static void kbase_gpu_clk_restore_rate(struct kbase_device *kbdev)
+{
+	if (!kbdev->clock || !kbdev->current_freq)
+		return;
+
+	if (clk_get_rate(kbdev->clock) != kbdev->current_freq &&
+	    clk_set_rate(kbdev->clock, kbdev->current_freq))
+		dev_err(kbdev->dev, "Failed to restore the clock rate\n");
+}
+#else
+static inline void kbase_gpu_clk_set_power_down_rate(struct kbase_device *kbdev)
+{
+}
+
+static inline void kbase_gpu_clk_restore_rate(struct kbase_device *kbdev)
+{
+}
+#endif
 
 static int pm_callback_power_on(struct kbase_device *kbdev)
 {
@@ -28,6 +87,9 @@ static int pm_callback_power_on(struct kbase_device *kbdev)
 	dev_dbg(kbdev->dev, "pm_callback_power_on %p\n",
 			(void *)kbdev->dev->pm_domain);
 
+	/* devfreq may have raised the clock while the GPU was suspended */
+	if (pm_runtime_status_suspended(kbdev->dev))
+		kbase_gpu_clk_set_power_down_rate(kbdev);
 	error = pm_runtime_get_sync(kbdev->dev);
 	if (error == 1) {
 		/*
@@ -80,12 +142,16 @@ static int pm_callback_runtime_on(struct kbase_device *kbdev)
 {
 	dev_dbg(kbdev->dev, "pm_callback_runtime_on\n");
 
+	kbase_gpu_clk_restore_rate(kbdev);
+
 	return 0;
 }
 
 static void pm_callback_runtime_off(struct kbase_device *kbdev)
 {
 	dev_dbg(kbdev->dev, "pm_callback_runtime_off\n");
+
+	kbase_gpu_clk_set_power_down_rate(kbdev);
 }
 
 static void pm_callback_resume(struct kbase_device *kbdev)
